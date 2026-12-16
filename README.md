@@ -1,19 +1,76 @@
-# Background UI Workflow / 后台界面操作
+# Background UI Workflow：让 AI 在后台操作，不打断你
 
-An experimental alternative to screenshot-and-coordinate computer use. The goal is faster, more reliable automation that leaves your foreground work alone. This release demonstrates semantic target selection and verified state transitions on **simulated** browser and desktop controls. It does not control live apps, operate real accounts, or include a real-world performance benchmark.
+简体中文 · [English](README.en.md)
 
-这是面向截图坐标式电脑操作的实验性替代方案，目标是在不打断你前台工作的前提下提高速度和准确度。当前版本只用**模拟**浏览器和桌面控件演示语义定位和状态回读，不操作真实应用或账号，也没有真机速度对比。
+**你继续用电脑，AI 在自己的页面上做事，不抢你的鼠标和键盘。** 这是一项尝试替代截图坐标式电脑操作的实验：能可靠从界面结构读取目标时，就不用让模型反复看截图、找像素、移动光标。
 
-## Try it / 离线试用
+**目标场景：** 你一边在编辑器里写代码，一边让 AI 在另一个标签页跟踪一份预览任务。你可以继续打字、切窗口或移动编辑器；AI 在自己的标签页里确认结果、播放预览、再暂停，最后告诉你是否完成。这个过程不应切走你正在用的窗口，不应移动鼠标、抢键盘焦点或改系统剪贴板。
 
-Run from the repository root with Python 3.10 or later. No dependencies to install. 在仓库根目录运行；需要 Python 3.10 或更高版本，不需要安装依赖。
+**这只是我们要做到的场景，不是这个版本已能执行的操作。** 当前公开版只能在模拟的浏览器和桌面控件上演练这一流程。它不会打开浏览器，不会控制任何真实客户端，也还没有真机速度对比。
+
+## 为什么做这个
+
+基于截图和坐标的操作，可能因为窗口被移动、布局改变或用户接管鼠标而点错；在操作前后反复截图、识图，也会增添延迟。截图路线适合看图像或辨认没有结构的界面；有些电脑操作工具也已支持读取页面元素，并不全靠截图。我们要验证的优势是：**在已支持的场景里，定位更稳定、完成同一任务更快，而且你可以同时工作。** 没有可用结构或后台隔离证据时，该步骤应停下，而不是抢前台勉强完成。
+
+## 它怎么做
+
+```text
+绑定任务的标签页或窗口
+       ↓
+读取当前状态 → 找到唯一控件 → 执行一步 → 回读结果
+       ↑                                     ↓
+       └──────── 结果确认后才继续下一步 ──────┘
+                结果不明：只核对，不重发
+```
+
+- **按控件找，不按像素找。** 比如找「当前标签页的预览区里，唯一可用的播放按钮」，而不是点屏幕上的 `(824, 516)`。先匹配窗口/标签页范围，再匹配区域、控件类型、名称和状态。
+- **不知道点谁，就不点。** 同一区域有两个同名按钮、控件已消失、被遮挡、不可用、引用过期，或任务切换出了原来范围，都不靠猜。若确认还没发出动作，可以刷新状态再定位。
+- **不能证明不打扰，就不执行。** 真机适配需要证明动作只作用于任务窗口，不会抢前台、鼠标或键盘焦点，也不靠系统剪贴板传值；「窗口隐藏」本身不算证据。
+- **执行结束不等于任务成功。** 例如按下播放后，还要看到预览确实处于播放中。发送后若回执超时，先读回结果；确认不了就留下待核记录，不自动重发。模拟测试检查了重启后仍能挡住同一待核动作，但这不等于真实服务已实现绝对的只执行一次。
+
+## 现在能试什么？
+
+| 能试 | 尚不能 |
+| --- | --- |
+| 用模拟 DOM（网页元素）和模拟 AX（桌面辅助功能控件）跑同一流程：展开预览 → 播放 → 暂停 | 控制真实浏览器、桌面客户端、账号或网站 |
+| 验证同名目标、过期引用、结果不明、重启防重复等失败场景 | 证明现实中同时操作时不会抢焦点，或比现有工具更快、更准 |
+| 独立查看状态、运行演练和测试 | 通过截图坐标、前台操作或自动重试弥补未支持的步骤 |
+
+## 一分钟离线试跑
+
+在仓库根目录运行。需要 Python 3.10+，不需要 `pip install`，也不用网络、登录、辅助功能授权、模型或付费额度。演练不提交任务、不操作账号。
 
 ```sh
-python3 scripts/background_ui.py status
 python3 scripts/background_ui.py demo
 python3 scripts/background_ui.py self-test
 ```
 
-[SKILL.md](SKILL.md) describes how to use the skill and when to stop. The 27 synthetic tests cover ambiguous or stale targets, missing background-isolation evidence, and reconciliation after a reply is lost. Live mode rejects execution until an adapter is implemented and verified.
+第一条分别输出 `surface: dom` 和 `surface: ax` 的两行 JSON，均标记为 `source: simulated`、`status: verified`。每行核对三个状态变化：`closed → ready → playing → paused`。下面是其中一行实际输出：
 
-[SKILL.md](SKILL.md) 说明技能怎么用、什么时候该停止。27 项模拟测试覆盖目标歧义或变旧、缺少后台隔离证明，以及回执丢失后先核对、不重复执行。未实现并验证真实适配器前，实时模式会拒绝操作。
+```json
+{"source": "simulated", "surface": "dom", "status": "verified", "observations": 10, "refreshes": 0, "verified": [["closed", "ready"], ["ready", "playing"], ["playing", "paused"]], "dispatch_timeouts": 0}
+```
+
+第二条通过时退出码为 **0**，结尾是：
+
+```text
+Ran 27 tests in …s
+
+OK
+```
+
+还可以用 `python3 scripts/background_ui.py status` 确认当前模式是 `offline-only`、没有任何 `live_adapters`。直接调用 `live` 会输出以下结果并以退出码 **3** 结束，表示主动拒绝，不是后台已经启动：
+
+```json
+{"status":"blocked","reason":"no-verified-live-background-adapter"}
+```
+
+技能的调用范围和停止条件见 [SKILL.md](SKILL.md)。
+
+## 走向真机的门槛
+
+1. **先验证两条路线。** 对授权的独立浏览器标签页和一个桌面客户端分别验证低风险操作。用户同时在前台打字、移动/切换窗口；从任务开始到结束观察前台应用、键盘焦点、鼠标和剪贴板是否受影响。做不到就不纳入后台支持。
+2. **再测连续任务和异常。** 要在界面变化、卡顿、回执丢失时不误点、不重复发送；不能只测一个按钮成功，更不能把平台等待时间当成定位性能。
+3. **用同一任务做 A/B。** 同一台机器、同一初始状态、同一目标，对照现有操作方式；报告端到端耗时 P50/P95（中位和较慢一档）、正确完成率、误操作、重试和模型调用次数。另列平台等待时间，记录任何前台干扰。只有这些结果公布后，才能说哪类任务可以替代、快了多少。
+
+当前不宣称已替代通用 Computer Use；这个公开版先证明流程能离线复现。
