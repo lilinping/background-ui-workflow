@@ -36,12 +36,14 @@ class BackgroundProof:
     preserves_activation: bool = False
     preserves_pointer: bool = False
     preserves_keyboard_focus: bool = False
+    avoids_system_clipboard: bool = False
 
     def permits(self, target: BackgroundTarget) -> bool:
         return (bool(target.session) and self.target == target
                 and self.origin == "dedicated" and self.dedicated_window is True
                 and self.preserves_activation is True and self.preserves_pointer is True
-                and self.preserves_keyboard_focus is True)
+                and self.preserves_keyboard_focus is True
+                and self.avoids_system_clipboard is True)
 
 
 @dataclass(frozen=True, slots=True)

@@ -33,7 +33,27 @@ class BackgroundTests(unittest.TestCase):
         self.target = BackgroundTarget("owned-session", self.pin)
         self.proof = BackgroundProof(self.target, origin="dedicated", dedicated_window=True,
                                      preserves_activation=True, preserves_pointer=True,
-                                     preserves_keyboard_focus=True)
+                                     preserves_keyboard_focus=True, avoids_system_clipboard=True)
+
+    def test_clipboard_nonuse_needs_explicit_positive_proof_before_observe(self):
+        for surface in ("dom", "ax"):
+            pin = replace(self.pin, surface=surface)
+            target = replace(self.target, scope=pin)
+            previous = BackgroundProof(target, "dedicated", True, True, True, True)
+            for value in (False, None, 1, "true", True):
+                with self.subTest(surface=surface, value=repr(value)):
+                    class Dedicated(Fixture):
+                        def attest_background(me):
+                            return replace(previous, avoids_system_clipboard=value)
+
+                    device = Dedicated(fixture(pin, phase="playing"))
+                    receipt = run_background(device, target)
+                    if value is True:
+                        self.assertEqual((receipt.status, device.dispatched), ("verified", 1))
+                    else:
+                        self.assertEqual((receipt.status, receipt.observations, device.dispatched),
+                                         ("background_not_verified", 0, 0))
+            self.assertFalse(previous.permits(target))  # Old producers supply no evidence.
 
     def test_only_a_matching_dedicated_session_and_window_may_act(self):
         class Dedicated(Fixture):
@@ -115,7 +135,7 @@ class JournalTests(unittest.TestCase):
         self.target = BackgroundTarget("synthetic-test", self.pin)
 
     def fixture(self, phase="playing"):
-        proof = BackgroundProof(self.target, "dedicated", True, True, True, True)
+        proof = BackgroundProof(self.target, "dedicated", True, True, True, True, avoids_system_clipboard=True)
 
         class Dedicated(Fixture):
             def attest_background(self):
@@ -131,7 +151,7 @@ from synthetic_journal import SyntheticJournal
 target = BackgroundTarget('synthetic-test', Scope('dom', 'dedicated', 'preview'))
 class AbruptExit(Fixture):
     def attest_background(self):
-        return BackgroundProof(target, 'dedicated', True, True, True, True)
+        return BackgroundProof(target, 'dedicated', True, True, True, True, avoids_system_clipboard=True)
     def _advance(self, after):
         super()._advance(after)
         assert self.dispatched == 1 and self.current.nodes[0].phase == 'paused'
