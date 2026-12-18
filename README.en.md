@@ -55,8 +55,6 @@ The first command prints two JSON records with surface values `dom` and `ax`. Ea
 The test command exits with code **0** on success and ends with:
 
 ```text
-Ran 27 tests in …s
-
 OK
 ```
 

@@ -59,8 +59,6 @@ The first command prints two JSON records with surface values `dom` and `ax`. Ea
 The test command exits with code **0** on success and ends with:
 
 ```text
-Ran 27 tests in …s
-
 OK
 ```
 
@@ -139,8 +137,6 @@ python3 scripts/background_ui.py self-test
 第二条通过时退出码为 **0**，结尾是：
 
 ```text
-Ran 27 tests in …s
-
 OK
 ```
 
