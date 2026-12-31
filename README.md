@@ -1,13 +1,31 @@
 <a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
 # Background UI Workflow
 
-**Background UI is a skill for developers building assistants that work in a browser or desktop app while you keep typing in another window.** We built it because a button can move after a screenshot, and even a brief window switch can send your text to the wrong place.
+**Background UI is a skill for testing whether an AI assistant can work in one window while you type in another.** The goal is to keep the assistant in the assigned browser or app window, leaving your keyboard and mouse free. It looks up buttons again when they move and checks the result after a timeout to avoid submitting twice.
 
-**[Open the SpeakGo English lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult).** We connected an early version to Chrome and tested an offline copy of this page. The assistant opened the first question in a background tab. The editor received all **28 characters in order**, and the answer field stayed empty.
+When an early version opened the first question on an offline copy of the [SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult) in a background tab, the foreground editor received **all 28 characters in order** and the answer field stayed empty.
 
-**What you can run here.** The public Python simulator lets you test how the assistant chooses a control, handles a lost reply and detects a focus change. It reports what changed, how many actions it sent and what remains uncertain. It cannot control live apps or access accounts.
+[简体中文](README.zh-CN.md) · [Run the simulator](#run-the-simulator) · [Offline SpeakGo test](#what-did-the-browser-tests-cover) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
 
-[简体中文](README.zh-CN.md) · [Run the simulator](#run-the-simulator) · [Browser results](#what-did-the-browser-tests-cover) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
+## Run the simulator
+
+**The public simulator runs offline only.** It cannot control live apps or access accounts. Run this from the repository root with Python 3.10 or newer. The standard library is enough.
+
+```sh
+python3 scripts/background_ui.py compare
+```
+
+If the reply to a Pause click goes missing, will the assistant click again? Look for `"total_dispatches":1` in the output. Each of the [six simulated cases](examples/pause.jsonl) sends just one action across two runs.
+
+The [comparison](scripts/background_ui.py) tries three outcomes with both simulated web controls (`dom`) and desktop accessibility controls (`ax`).
+
+| What happened | Foreground history | First result | On the next run |
+| --- | --- | --- | --- |
+| A newer view confirms Pause | Editor throughout | `verified` | Already paused |
+| Three checks find no change | Editor throughout | `uncertain_effect` | Still pending |
+| Pause took effect during a focus switch | Editor → player → editor | `background_not_verified` | Still pending |
+
+In the two `restored` cases, focus left the editor and came back. Checking just the start and end caught **0/2** interruptions. Reading the [full sequence](scripts/core/reply_demo.py) caught **2/2**.
 
 ## How it protects your work
 
@@ -17,31 +35,13 @@
 
 ## What did the browser tests cover?
 
-The early integration used headless Chrome. It observed tabs inside the browser. The tests did not track every desktop window, the system pointer or the clipboard.
+These tests used headless Chrome and an offline copy of the lesson. They tracked browser tabs only, leaving the rest of the desktop, system pointer and clipboard unverified. The public simulator cannot rerun these browser tests.
 
 | Test | Result |
 | --- | --- |
 | SpeakGo lesson with two identical windows | In 31 runs, no click went to the wrong window. The 28-character typing test ran separately. |
 | SpeakGo lesson under normal conditions | Both methods completed 10/10 runs. Adding checks raised the median time to open the page and confirm the result from 142.91 ms to 221.88 ms. |
 | Dashboard after an 87-pixel shift | The old coordinates pointed to *Blocked* in 4/7 cases, checked without clicking. The [locator](scripts/core/locator.py) found *Blocked* in 7/7 by panel, role and name. Each click returned the two expected task IDs. |
-
-## Run the simulator
-
-From the repository root, use Python 3.10 or newer. The standard library is enough.
-
-```sh
-python3 scripts/background_ui.py compare
-```
-
-The [comparison](scripts/background_ui.py) simulates a missing reply after pressing Pause. It tries each case with web controls (`dom`) and desktop accessibility controls (`ax`).
-
-| What happened | Foreground history | First result | On the next run |
-| --- | --- | --- | --- |
-| A newer view confirms Pause | Editor throughout | `verified` | Already paused |
-| Three checks find no change | Editor throughout | `uncertain_effect` | Still pending |
-| Pause took effect during a focus switch | Editor → player → editor | `background_not_verified` | Still pending |
-
-Each row shows `total_dispatches: 1` across both runs. In two of the [six simulated cases](examples/pause.jsonl), focus switched away and came back (`restored`). Checking only the start and end caught 0/2 interruptions. Reading the [full sequence](scripts/core/reply_demo.py) caught 2/2.
 
 <a id="what-a-successful-run-looks-like"></a>
 
