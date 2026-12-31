@@ -1,9 +1,17 @@
 <a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
 # Background UI Workflow
 
-[简体中文](README.zh-CN.md) · [Open the six example results](examples/pause.jsonl) · [Design notes](README.en.md) · [Agent skill](SKILL.md)
+**Background UI tests whether an AI assistant can operate a website or desktop app without interrupting your work.** Its offline simulator checks both the result of the action and whether your keyboard focus stayed put.
 
-**Did the preview pause without interrupting your typing?** A player can take focus, pause and switch back to your editor before you see the next screenshot. This offline simulator shows why a successful pause and uninterrupted work need separate evidence.
+[简体中文](README.zh-CN.md) · [Six example results](examples/pause.jsonl) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
+
+| What goes wrong | What the simulator checks |
+| --- | --- |
+| The preview pauses, but you lose a few keystrokes. | Did the player take focus even briefly before switching back to the editor? |
+| Two controls have the same name, or a button has moved. | Look for a single usable control by its role, name and location in the interface. Stop if the target is ambiguous. |
+| The button gives no reply. Clicking again could undo the pause. | Check the player state before retrying. Leave an uncertain result unresolved. |
+
+**Current scope** — The [offline demo](scripts/background_ui.py) simulates web and desktop controls. Live browser and desktop operation still needs device testing. [How accessible roles work](https://www.w3.org/TR/wai-aria-1.2/)
 
 From the repository root, use Python 3.10 or newer. The standard library is enough.
 
