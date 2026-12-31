@@ -1,23 +1,26 @@
 <a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
 # Background UI Workflow
 
-**Background UI helps developers test whether an AI assistant can work in a website or desktop app without interrupting someone who is typing.** A screenshot can miss a button that moves or a window that briefly takes the keyboard away.
+**You should be able to keep typing and using your mouse while an assistant works in another window.** Background UI helps developers test whether an assistant can target the right website or app, avoid repeating a click and leave the user’s keyboard focus alone.
 
-[简体中文](README.zh-CN.md) · [Run the offline simulator](scripts/background_ui.py) · [Six example results](examples/pause.jsonl) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
+**This repository provides an offline simulator.** It models windows, controls and focus changes, then reports each target, the number of actions sent and what was verified or why it stopped. It has no access to live apps or accounts. Real desktop integration requires separate checks of mouse, keyboard and window activity throughout a task.
 
-**Open the [SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult).** Could an assistant get the first question ready in a background tab while you keep editing a script? It needs to find the right browser window even when another one has the same title, URL and buttons.
+[简体中文](README.zh-CN.md) · [Open the SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult) · [What the browser tests verified](#what-did-the-browser-tests-cover) · [Run the offline simulator](scripts/background_ui.py) · [Six example results](examples/pause.jsonl) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
 
 - Match the button’s [role and name](https://www.w3.org/TR/wai-aria-1.2/) inside the assigned window and panel. Stop if two controls match or something covers the target.
 - Read the page state after each action. If the result is uncertain, look again before deciding whether to retry.
 - Track focus throughout the task. Even a brief switch and immediate return can redirect a keystroke.
 
-We adapted an earlier version of Background UI to replay an offline build of that lesson in headless Chrome. **Across 31 runs, no click went to the lookalike window.** In a separate run, the editor received all 28 characters in order while the other tab reached the blank first question. The test left the answer empty.
+## What did the browser tests cover?
 
-The regular and guarded paths each finished **10/10** normal runs. The extra checks raised median time from **142.91 ms to 221.88 ms**. The test observed browser tabs only. The public lesson is for viewing. The [Python simulator](scripts/background_ui.py) below runs offline with simulated controls and has no access to live apps or accounts.
+These separate tests used an earlier version connected to headless Chrome. They observed browser tabs only. The offline simulator does not include these pages.
 
-**Finding blocked tasks after a layout change.** On a project dashboard, an 87-pixel shift put **In progress** where **Blocked** had been. A separate headless Chrome test replayed the same dashboard snapshot with an earlier version of the [locator](scripts/core/locator.py).
+| Project | Risk | What happened |
+| --- | --- | --- |
+| Offline copy of the [SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult) | Two windows looked identical. | No click went to the wrong window in **31 runs**. In a separate run, the editor received 28 characters in order and the lesson opened with its first answer blank. |
+| Dashboard snapshot | An **87-pixel** shift moved *In progress* into the old *Blocked* position. | Checking the old coordinates without clicking found *Blocked* in **4/7** cases. The [locator](scripts/core/locator.py) found it in **7/7** by panel, role and name. Each click returned the two expected task IDs. |
 
-The original coordinates pointed to **Blocked** in **4/7** cases, checked without clicking. In the same seven cases, matching the panel, role and label found **Blocked** in **7/7**. A single click in each case returned exactly the two expected task IDs. This test observed only the browser tabs. The dashboard is separate from the simulator.
+On the lesson page, both methods finished **10/10** normal runs. Adding checks raised the median time to open the page and confirm the result from **142.91 ms to 221.88 ms**.
 
 **Offline focus demo.** In both [simulated `restored` cases](examples/pause.jsonl), the editor was active at the start and finish. Checking just those moments caught **0/2** interruptions. Checking the [full sequence](scripts/core/reply_demo.py) caught **2/2**.
 
