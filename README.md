@@ -1,28 +1,31 @@
 <a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
 # Background UI Workflow
 
-**You should be able to keep typing and using your mouse while an assistant works in another window.** Background UI helps developers test whether an assistant can target the right website or app, avoid repeating a click and leave the user’s keyboard focus alone.
+**Background UI is a skill for developers building assistants that work in a browser or desktop app while you keep typing in another window.** We built it because a button can move after a screenshot, and even a brief window switch can send your text to the wrong place.
 
-**This repository provides an offline simulator.** It models windows, controls and focus changes, then reports each target, the number of actions sent and what was verified or why it stopped. It has no access to live apps or accounts. Real desktop integration requires separate checks of mouse, keyboard and window activity throughout a task.
+**[Open the SpeakGo English lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult).** We connected an early version to Chrome and tested an offline copy of this page. The assistant opened the first question in a background tab. The editor received all **28 characters in order**, and the answer field stayed empty.
 
-[简体中文](README.zh-CN.md) · [Open the SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult) · [What the browser tests verified](#what-did-the-browser-tests-cover) · [Run the offline simulator](scripts/background_ui.py) · [Six example results](examples/pause.jsonl) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
+**What you can run here.** The public Python simulator lets you test how the assistant chooses a control, handles a lost reply and detects a focus change. It reports what changed, how many actions it sent and what remains uncertain. It cannot control live apps or access accounts.
 
-- Match the button’s [role and name](https://www.w3.org/TR/wai-aria-1.2/) inside the assigned window and panel. Stop if two controls match or something covers the target.
-- Read the page state after each action. If the result is uncertain, look again before deciding whether to retry.
-- Track focus throughout the task. Even a brief switch and immediate return can redirect a keystroke.
+[简体中文](README.zh-CN.md) · [Run the simulator](#run-the-simulator) · [Browser results](#what-did-the-browser-tests-cover) · [Agent skill](SKILL.md) · [Design notes](README.en.md)
+
+## How it protects your work
+
+- **Keep typing in the right window.** Track keyboard focus throughout the action. A brief switch still counts as an interruption even if focus returns.
+- **Find the right button after a layout change.** Look up the control by [role and name](https://www.w3.org/TR/wai-aria-1.2/) inside the assigned window and panel. Stop if the target is ambiguous or covered.
+- **Avoid a second click.** Read the new page state after an action. If a reply is lost, check the original result before considering a retry. Leave an uncertain action pending, even after a restart.
 
 ## What did the browser tests cover?
 
-These separate tests used an earlier version connected to headless Chrome. They observed browser tabs only. The offline simulator does not include these pages.
+The early integration used headless Chrome. It observed tabs inside the browser. The tests did not track every desktop window, the system pointer or the clipboard.
 
-| Project | Risk | What happened |
-| --- | --- | --- |
-| Offline copy of the [SpeakGo lesson](https://eng.speak-go.com/learn/videos/bilibili-bv1h9s36aeg5?trial=adult) | Two windows looked identical. | No click went to the wrong window in **31 runs**. In a separate run, the editor received 28 characters in order and the lesson opened with its first answer blank. |
-| Dashboard snapshot | An **87-pixel** shift moved *In progress* into the old *Blocked* position. | Checking the old coordinates without clicking found *Blocked* in **4/7** cases. The [locator](scripts/core/locator.py) found it in **7/7** by panel, role and name. Each click returned the two expected task IDs. |
+| Test | Result |
+| --- | --- |
+| SpeakGo lesson with two identical windows | In 31 runs, no click went to the wrong window. The 28-character typing test ran separately. |
+| SpeakGo lesson under normal conditions | Both methods completed 10/10 runs. Adding checks raised the median time to open the page and confirm the result from 142.91 ms to 221.88 ms. |
+| Dashboard after an 87-pixel shift | The old coordinates pointed to *Blocked* in 4/7 cases, checked without clicking. The [locator](scripts/core/locator.py) found *Blocked* in 7/7 by panel, role and name. Each click returned the two expected task IDs. |
 
-On the lesson page, both methods finished **10/10** normal runs. Adding checks raised the median time to open the page and confirm the result from **142.91 ms to 221.88 ms**.
-
-**Offline focus demo.** In both [simulated `restored` cases](examples/pause.jsonl), the editor was active at the start and finish. Checking just those moments caught **0/2** interruptions. Checking the [full sequence](scripts/core/reply_demo.py) caught **2/2**.
+## Run the simulator
 
 From the repository root, use Python 3.10 or newer. The standard library is enough.
 
@@ -30,7 +33,7 @@ From the repository root, use Python 3.10 or newer. The standard library is enou
 python3 scripts/background_ui.py compare
 ```
 
-The player starts at `playing`. Each time the assistant presses Pause, the reply times out. The first three rows cover simulated web controls (`dom`). The next three repeat the exercise with desktop accessibility controls (`ax`).
+The [comparison](scripts/background_ui.py) simulates a missing reply after pressing Pause. It tries each case with web controls (`dom`) and desktop accessibility controls (`ax`).
 
 | What happened | Foreground history | First result | On the next run |
 | --- | --- | --- | --- |
@@ -38,7 +41,7 @@ The player starts at `playing`. Each time the assistant presses Pause, the reply
 | Three checks find no change | Editor throughout | `uncertain_effect` | Still pending |
 | Pause took effect during a focus switch | Editor → player → editor | `background_not_verified` | Still pending |
 
-Look for `total_dispatches: 1` in every row. Across two runs the assistant sent Pause only once. In the last case, playback stopped but the player briefly had focus. The simulator leaves the action pending because it cannot confirm uninterrupted typing. **All six examples are synthetic.**
+Each row shows `total_dispatches: 1` across both runs. In two of the [six simulated cases](examples/pause.jsonl), focus switched away and came back (`restored`). Checking only the start and end caught 0/2 interruptions. Reading the [full sequence](scripts/core/reply_demo.py) caught 2/2.
 
 <a id="what-a-successful-run-looks-like"></a>
 
@@ -55,7 +58,7 @@ python3 scripts/background_ui.py demo
 closed → ready → playing → paused
 ```
 
-Use `demo` to follow the player. Use [`compare`](scripts/core/reply_demo.py) to see which window had focus along the way. The simulator supplies that history. A real browser or desktop integration would have to collect it independently.
+Use `demo` to follow the player state and `compare` to inspect the simulated focus history.
 
 <a id="what-can-i-try-today"></a>
 ## Give the exercise to an agent
@@ -71,10 +74,10 @@ The [CLI](scripts/background_ui.py) takes a command name. It accepts no URLs, cr
 <a id="how-it-works"></a>
 ## How the decision works
 
-1. **Find the right player.** The simulator checks the interface type, window and document. In the demo player (`演示 → 播放器`), it looks for the playback status (`播放状态`) and a unique visible button for the next action, either `展开预览` (open preview), `播放` (play) or `暂停` (pause). Missing context, duplicate matches, a disabled button or an obstruction stops the action.
-2. **Check what changed.** If the page redraws before the press, the simulator can look up the control once more. After the press, it checks up to three times for a newer view showing the expected state. A timeout alone never triggers a second press.
-3. **Check for interruptions.** Each step requires a dedicated session and window, evidence that the active app, keyboard focus and pointer stayed with the user, and confirmation that the system clipboard went unused. In `restored`, the first check after Pause catches the window switch.
-4. **Remember an uncertain action.** The comparison runs twice with the same player in memory. The [restart test](scripts/core/test_locator.py) checks a different risk. A new process reads a [SQLite journal](scripts/core/synthetic_journal.py) and sees that the previous process may already have sent the action.
+1. In the demo panel (`演示 → 播放器`), the simulator reads the player status (`播放状态`) and finds a unique enabled control for opening the preview (`展开预览`), playing (`播放`) or pausing (`暂停`).
+2. A redraw before a click allows one new lookup. After a click, the simulator checks up to three times for a newer view showing the expected state.
+3. The simulator judges the action and the interruption separately. A pause can succeed while the player briefly takes keyboard focus.
+4. The comparison uses the same player in memory across both runs. In a separate [restart test](scripts/core/test_locator.py), a new process reads a [SQLite journal](scripts/core/synthetic_journal.py) to avoid repeating an action that may have taken effect.
 
 <a id="run-the-offline-demo"></a>
 ## Check the failure cases
