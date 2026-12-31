@@ -11,6 +11,12 @@
 | Two controls have the same name, or a button has moved. | Look for a single usable control by its role, name and location in the interface. Stop if the target is ambiguous. |
 | The button gives no reply. Clicking again could undo the pause. | Check the player state before retrying. Leave an uncertain result unresolved. |
 
+**Finding blocked tasks after a layout change.** On a project dashboard, an 87-pixel shift put **In progress** where **Blocked** had been. A separate test replayed one dashboard snapshot in headless Chrome using an earlier version of the [locator](scripts/core/locator.py).
+
+Across the same seven cases, the original viewport coordinates pointed to **Blocked** in **4/7** (checked without clicking). Matching the panel, button role and label found it in **7/7**. Each time, one click returned exactly the two expected task IDs. The test observed browser tabs only.
+
+**Offline focus demo.** In both [simulated `restored` cases](examples/pause.jsonl), the editor was active at the start and finish. Checking just those moments caught **0/2** interruptions. Checking the [full sequence](scripts/core/reply_demo.py) caught **2/2**.
+
 **Current scope** — The [offline demo](scripts/background_ui.py) simulates web and desktop controls. Live browser and desktop operation still needs device testing. [How accessible roles work](https://www.w3.org/TR/wai-aria-1.2/)
 
 From the repository root, use Python 3.10 or newer. The standard library is enough.
