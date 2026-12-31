@@ -28,6 +28,22 @@ class LostReply(Fixture):
 
 
 class BackgroundTests(unittest.TestCase):
+    def test_restoring_the_editor_does_not_clear_interruption(self):
+        from reply_demo import compare
+        for surface in ("dom", "ax"):
+            for scenario, status in (("paused", "verified"), ("unchanged", "uncertain_effect"),
+                                     ("restored", "background_not_verified")):
+                with self.subTest(surface=surface, scenario=scenario):
+                    result = compare(surface, scenario)
+                    self.assertEqual(result["status"], status)
+                    self.assertEqual(result["foreground"], ["editor", "player", "editor"]
+                                     if scenario == "restored" else ["editor"])
+                    self.assertEqual(result["verified"], [("playing", "paused")]
+                                     if scenario == "paused" else [])
+                    self.assertEqual(result["next_run"], "verified"
+                                     if scenario == "paused" else "uncertain_effect")
+                    self.assertEqual((result["timeouts"], result["total_dispatches"]), (1, 1))
+
     def setUp(self):
         self.pin = Scope("dom", "owned-window", "original-document")
         self.target = BackgroundTarget("owned-session", self.pin)

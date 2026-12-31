@@ -42,7 +42,7 @@ def compatible_runtime():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("status", "demo", "self-test", "live"))
+    parser.add_argument("command", choices=("status", "demo", "compare", "self-test", "live"))
     args = parser.parse_args(argv)
     if args.command == "status":
         emit(SUPPORTED)
@@ -50,7 +50,11 @@ def main(argv=None):
     if args.command == "live":
         emit({"status": "blocked", "reason": "no-verified-live-background-adapter"})
         return 3
-    helper = ["locator.py"] if args.command == "demo" else ["-m", "unittest", "-v", "test_locator"]
+    helper = {
+        "demo": ["locator.py"],
+        "compare": ["reply_demo.py"],
+        "self-test": ["-m", "unittest", "-v", "test_locator"],
+    }[args.command]
     runtime = compatible_runtime()
     if runtime is None:
         emit({"status": "blocked", "reason": "offline-demo-requires-python-3.10-or-later"})

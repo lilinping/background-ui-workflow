@@ -1,0 +1,6 @@
+{"source":"simulated","surface":"dom","scenario":"paused","foreground":["editor"],"status":"verified","verified":[["playing","paused"]],"timeouts":1,"next_run":"verified","total_dispatches":1}
+{"source":"simulated","surface":"dom","scenario":"unchanged","foreground":["editor"],"status":"uncertain_effect","verified":[],"timeouts":1,"next_run":"uncertain_effect","total_dispatches":1}
+{"source":"simulated","surface":"dom","scenario":"restored","foreground":["editor","player","editor"],"status":"background_not_verified","verified":[],"timeouts":1,"next_run":"uncertain_effect","total_dispatches":1}
+{"source":"simulated","surface":"ax","scenario":"paused","foreground":["editor"],"status":"verified","verified":[["playing","paused"]],"timeouts":1,"next_run":"verified","total_dispatches":1}
+{"source":"simulated","surface":"ax","scenario":"unchanged","foreground":["editor"],"status":"uncertain_effect","verified":[],"timeouts":1,"next_run":"uncertain_effect","total_dispatches":1}
+{"source":"simulated","surface":"ax","scenario":"restored","foreground":["editor","player","editor"],"status":"background_not_verified","verified":[],"timeouts":1,"next_run":"uncertain_effect","total_dispatches":1}

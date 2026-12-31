@@ -1,4 +1,5 @@
-# Background UI Workflow: let AI work without taking over your desktop
+<a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
+# Background UI Workflow design notes
 
 [Project home and quick start](README.md) · [简体中文](README.zh-CN.md)
 
@@ -28,6 +29,10 @@ Read state -> Find one target -> Perform one action -> Verify the result
 - **Stop on ambiguity.** Two identical controls in the same area, an obscured or disabled target, a stale reference, or a changed task scope are not invitations to guess. If no action has been issued yet, a fresh observation can resolve the target.
 - **Require evidence that the foreground stays yours.** A live adapter must act only within the task's surface, without stealing app or keyboard focus, moving the system pointer, or using the global clipboard to pass data. A hidden window alone proves none of that.
 - **Check the outcome, not just the click.** A successful Play step means the preview is playing. If the action's response times out, read back its state before making any further decision. If the result is unclear, leave it pending rather than issue the same action. The restart test covers this behavior in the simulator; it is not proof of exactly-once effects in a live service.
+
+## Does restoring focus count as uninterrupted work?
+
+Run `python3 scripts/background_ui.py compare` and open the [six sample records](examples/pause.jsonl). In the `restored` case the simulated history contains an interval with the player in front, even though the editor was active at both endpoints. The first result is `background_not_verified`. The action stays pending on the next run. A real adapter would need to observe the whole interval to make this distinction.
 
 ## What can I try today?
 

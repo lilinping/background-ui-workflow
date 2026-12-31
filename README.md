@@ -1,96 +1,80 @@
 <a id="background-ui-workflow-let-ai-work-without-taking-over-your-desktop"></a>
 # Background UI Workflow
 
-[简体中文](README.zh-CN.md) · [Design rationale](README.en.md) · [Skill instructions](SKILL.md) · [Regression tests](scripts/core/test_locator.py)
+[简体中文](README.zh-CN.md) · [Open the six example results](examples/pause.jsonl) · [Design notes](README.en.md) · [Agent skill](SKILL.md)
 
-**A preview paused, but the Pause button never sent a reply. Should an agent press it again?** This offline simulator lets you test that decision with browser elements (DOM) and desktop accessibility controls (AX). It shows how to find one control in the intended window, verify what changed and stop when an action might already have taken effect.
+**Did the preview pause without interrupting your typing?** A player can take focus, pause and switch back to your editor before you see the next screenshot. This offline simulator shows why a successful pause and uninterrupted work need separate evidence.
 
-The included skill works on **simulated controls only**. It cannot open a browser, operate a real app or access an account.
+From the repository root, use Python 3.10 or newer. The standard library is enough.
 
-## What a successful run looks like
+```sh
+python3 scripts/background_ui.py compare
+```
 
-Run these commands at the repository root with Python 3.10 or later. The standard library is enough. No sign-in, network, accessibility permission, model calls or paid quota are needed.
+The player starts at `playing`. Its reply to Pause times out in every case. Read the three rows for simulated web controls (`dom`), then the same three for desktop accessibility controls (`ax`).
+
+| What happened | Foreground history | First result | On the next run |
+| --- | --- | --- | --- |
+| A newer view confirms Pause | Editor throughout | `verified` | Already paused |
+| Three checks find no change | Editor throughout | `uncertain_effect` | Still pending |
+| Pause took effect during a focus switch | Editor → player → editor | `background_not_verified` | Still pending |
+
+Every row should show `total_dispatches: 1` across both runs. In the third case the editor came back, but typing could have gone to the player during the switch. **All six examples are synthetic.** The program has no live adapter and never opens a real browser, controls an app or signs in.
+
+<a id="what-a-successful-run-looks-like"></a>
+## Try the full preview
 
 ```sh
 python3 scripts/background_ui.py status
 python3 scripts/background_ui.py demo
+```
+
+`status` reports `offline-only`, `live_adapters: []` and `live_actions_allowed: false`. The [demo](scripts/core/locator.py) starts with the preview closed and prints a result for each surface. Each should show ten observations and three verified transitions.
+
+```text
+closed → ready → playing → paused
+```
+
+The demo checks player state. The [comparison](scripts/core/reply_demo.py) also supplies a synthetic history of which window was active. A real adapter would need an independent record spanning each step. Matching screenshots at the beginning and end leave the interval unknown.
+
+<a id="what-can-i-try-today"></a>
+## Give the exercise to an agent
+
+Use [`background-ui-workflow`](SKILL.md) with an assistant that can read local files and run Python.
+
+> Run the offline preview and comparison. For each surface, tell me which pauses you can verify, when typing could have been interrupted and how many actions were sent. Leave unresolved actions pending.
+
+The [CLI](scripts/background_ui.py) takes a command name. It accepts no URLs, credentials, screenshots or click coordinates. It needs no network access, accessibility permissions, model calls or paid quota. The reserved `live` command is blocked with exit code 3. If a supported Python cannot be found, the examples exit with code 4. Try `python3.11` explicitly.
+
+<a id="example-a-lost-reply-is-not-a-failed-click"></a>
+<a id="what-happens-when-a-reply-is-lost"></a>
+<a id="how-it-works"></a>
+## How the decision works
+
+1. The locator binds a surface, window and document. In the `演示 → 播放器` panel it finds a unique visible button named `展开预览`, `播放` or `暂停` and a status named `播放状态`. It stops on ambiguity, obstruction, missing context or disabled controls.
+2. A redraw before dispatch allows one refresh. After dispatch the locator reads up to three times for a newer revision with the expected state. A lost reply alone leaves no basis for a second press.
+3. Background checks also require a dedicated session and window, preserved app activation, keyboard focus and pointer, and no system clipboard use. In `restored` the first check after Pause fails, so the simulator withholds confirmation.
+4. A separate [SQLite journal](scripts/core/synthetic_journal.py) protects the simulated restart case. The comparison uses the same in-memory player twice. Cross-process recovery has its own [test](scripts/core/test_locator.py).
+
+<a id="run-the-offline-demo"></a>
+## Check the failure cases
+
+```sh
 python3 scripts/background_ui.py self-test
 ```
 
-1. `status` reports `offline-only`, an empty `live_adapters` list and `live_actions_allowed=false`.
-2. `demo` takes a built-in preview that starts closed. It prints two JSON lines, one each for `dom` and `ax`. Both should verify the route `closed → ready → playing → paused`.
-3. `self-test` runs the regression suite. Look for `OK` and exit code `0`. The restart tests create a temporary SQLite journal for synthetic actions.
-
-A typical DOM result is shown below. The ten observations are state reads across three actions.
-
-```json
-{"source":"simulated","surface":"dom","status":"verified","observations":10,"refreshes":0,"verified":[["closed","ready"],["ready","playing"],["playing","paused"]],"dispatch_timeouts":0}
-```
-
-<a id="example-a-lost-reply-is-not-a-failed-click"></a>
-## What happens when a reply is lost?
-
-From the repository root, run these two cases together.
+Look for `OK` and exit code 0. To inspect just the lost-reply decisions and restart behavior, run these cases from the repository root.
 
 ```sh
 cd scripts/core
-python3 -B -m unittest -v test_locator.Locator.test_applied_but_reply_lost_dispatch_once test_locator.Locator.test_no_ack_no_retry_even_on_next_run
+python3 -B -m unittest -v test_locator.BackgroundTests.test_restoring_the_editor_does_not_clear_interruption test_locator.Locator.test_applied_but_reply_lost_dispatch_once test_locator.Locator.test_no_ack_no_retry_even_on_next_run test_locator.JournalTests.test_process_ends_after_action_and_pending_blocks_new_runner
 ```
 
-| Simulated event | Evidence after dispatch | Expected behavior |
-| --- | --- | --- |
-| Pause takes effect and the reply times out | Revision 7 said `playing`. Revision 8 says `paused`. | Verify the transition with one dispatch and one timeout on each surface. |
-| Expand receives no acknowledgment and the view stays unchanged | Three checks find no newer revision. | Return `uncertain_effect`. A second run on that fixture still has only one dispatch in total. |
-
-The tests pass when both behaviors hold. A separate [restart test](scripts/core/test_locator.py) interrupts a process after dispatch. The [synthetic journal](scripts/core/synthetic_journal.py) blocks the next runner from repeating the pending action. A live service would need its own evidence of duplicate prevention.
-
-## What can I try today?
-
-The [`background-ui-workflow` skill](SKILL.md) describes how to bind a task to an authorized session, window and document, select a control and check its result. The [CLI](scripts/background_ui.py) provides three offline entry points. It accepts a command name and uses fixed examples. There is no URL, account or free-form click input.
-
-| Task | Entry point | Limit |
-| --- | --- | --- |
-| Check available adapters | `status` | Capability report only |
-| Rehearse Expand → Play → Pause | `demo` | Built-in DOM and AX controls |
-| Exercise ambiguous labels, redraws, focus safeguards, lost replies and restarts | `self-test` | Synthetic evidence, including the isolation checks |
-
-For a skill-aware assistant, try this request.
-
-> Use `background-ui-workflow` to run the offline preview demo. Compare the DOM and AX transitions. Explain when a missing reply must leave an action pending. Stay inside the simulator.
-
-## How it works
-
-[The locator](scripts/core/locator.py) starts with the intended surface, window and document. The recipe looks inside `演示 → 播放器` for a button named `展开预览`, `播放` or `暂停` and reads the status named `播放状态`.
-
-1. **Locate one visible match.** Stop on two matching visible buttons, an overlay, a partial view, a disabled control or a change of scope.
-2. **Check the current revision.** If the view changed before dispatch, the run can refresh once. Repeated changes stop the run.
-3. **Act once and check the result.** Read back up to three times for a newer revision with the expected state. A timeout alone never authorizes another attempt.
-4. **Check isolation separately.** The background tests use simulated evidence of a dedicated session and window, unchanged app activation, pointer and keyboard focus, and no system clipboard use. The demo by itself measures none of those properties on a real computer.
-
-## Run the offline demo
-
-Run `python3 scripts/background_ui.py demo` from the repository root to repeat the [example](#what-a-successful-run-looks-like). If `demo` or `self-test` cannot locate a compatible Python, the CLI returns exit code `4`. Run the command explicitly with `python3.12` or another supported interpreter.
-
-The reserved `live` command is disabled. Its guard returns exit code `3` and the following response.
-
-```json
-{"status":"blocked","reason":"no-verified-live-background-adapter"}
-```
-
-Use an authorized service connector separately when it can perform a real task. A connector result gives no evidence about UI isolation. The skill rules out foreground takeover, coordinate clicks and system clipboard workarounds.
-
-## Why build it?
-
-A person may move a window while an agent is tracking a preview. A control's role, label and panel can still identify it when its coordinates have changed. Screenshots remain useful for visual judgments and interfaces without usable structure. The experiment asks whether an agent can follow a preview while the person keeps typing and switching apps.
-
+<a id="why-build-it"></a>
 ## What must be proven before live use?
 
-- **Observe a real tab and a desktop app.** Test authorized, low-risk tasks in each. Track app activation, keyboard focus, pointer and clipboard throughout typing, window moves and app switches. Exclude steps that interfere.
-- **Complete the whole task.** Exercise layout changes, stalls and lost replies. Record wrong targets, duplicate actions and unresolved results.
-- **Compare runs under the same conditions.** Use the same machine, task, account state and starting view. Report end-to-end P50 and P95, correct completion rate, errors, retries, model calls and any foreground interference. Report provider wait time separately.
-
-The current tests establish offline behavior. Real-world speed, accuracy and uninterrupted foreground work remain unmeasured.
+Use low-risk, authorized work in a real browser and a desktop app. Track foreground changes, pointer, keyboard focus and clipboard use throughout each action. Test redraws, interrupted replies and duplicate prevention. For a speed comparison, hold the machine, starting state and task constant, report completion, mistakes, retries and P50/P95 time, and separate provider waits. [The design notes](README.en.md) cover the comparison in detail. This project has no real-world speed or isolation results.
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) or GitHub’s **Cite this repository**. Include a release tag or the commit from `git rev-parse HEAD`. Link the [locator](scripts/core/locator.py) at that revision and identify the scenario you tested.
+Use [CITATION.cff](CITATION.cff) and include the [release](https://github.com/lilinping/background-ui-workflow/releases) or commit from `git rev-parse HEAD`, the command and the scenario you ran.
