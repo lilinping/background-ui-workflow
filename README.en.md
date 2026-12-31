@@ -1,6 +1,6 @@
 # Background UI Workflow: let AI work without taking over your desktop
 
-[简体中文](README.zh-CN.md) · English
+[Project home and quick start](README.md) · [简体中文](README.zh-CN.md)
 
 **Keep using your computer while the AI works in its own tab or window.** This project is an experimental alternative to screenshot-and-coordinate automation. When a target can be located reliably from the UI structure, the agent shouldn't need to keep asking a model to inspect screenshots, find pixels, and move your pointer.
 
